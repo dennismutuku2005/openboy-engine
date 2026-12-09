@@ -59,11 +59,44 @@ func (m *MySQLSync) SeedIfEmpty() error {
 		}
 	}
 
+	if err := m.ensureConfiguredAdmin(); err != nil {
+		return fmt.Errorf("failed to bootstrap configured administrator: %w", err)
+	}
+
 	_ = m.PurgeIncidents()
 
 	// Ensure all existing and newly loaded monitors have at least a 30-second timeout
 	_, _ = m.db.Exec("UPDATE monitors SET timeout_sec = 30 WHERE timeout_sec < 30")
 
+	return nil
+}
+
+func (m *MySQLSync) ensureConfiguredAdmin() error {
+	user := getConfiguredAdminUser()
+	if user == nil {
+		return nil
+	}
+
+	_, err := m.GetUserByUsernameOrEmail(user.Username)
+	if err == nil {
+		logger.Info("Configured admin '%s' already exists; leaving its credentials unchanged", user.Username)
+		return nil
+	}
+	if err != sql.ErrNoRows {
+		return err
+	}
+
+	_, err = m.db.Exec(`
+		INSERT INTO users (id, username, email, password_hash, password_salt, name, role, api_key, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		user.ID, user.Username, user.Email, user.PasswordHash, user.PasswordSalt,
+		user.Name, user.Role, user.APIKey, user.CreatedAt, user.UpdatedAt,
+	)
+	if err != nil {
+		return err
+	}
+
+	logger.Info("Bootstrapped configured admin '%s'", user.Username)
 	return nil
 }
 
@@ -898,7 +931,6 @@ func (m *MySQLSync) DeleteLog(id string) bool {
 	affected, _ := res.RowsAffected()
 	return affected > 0
 }
-
 
 // SaveUser persists a user into MySQL.
 func (m *MySQLSync) SaveUser(u models.User) {

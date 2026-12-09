@@ -5,9 +5,11 @@ import (
 	"time"
 
 	"openboy-engine/internal/models"
+	"openboy-engine/pkg/auth"
 )
 
 func TestStoreOperations(t *testing.T) {
+	t.Setenv("BOOTSTRAP_ADMIN_PASSWORD", "")
 	s := NewStore("") // in-memory only (no file persistence)
 
 	// 1. Verify Default Admin User
@@ -100,6 +102,25 @@ func TestStoreOperations(t *testing.T) {
 	}
 }
 
+func TestConfiguredBootstrapAdmin(t *testing.T) {
+	const password = "temporary-test-password"
+	t.Setenv("BOOTSTRAP_ADMIN_USERNAME", "dennis")
+	t.Setenv("BOOTSTRAP_ADMIN_EMAIL", "dennis@example.test")
+	t.Setenv("BOOTSTRAP_ADMIN_PASSWORD", password)
+
+	s := NewStore("")
+	user, ok := s.GetUserByUsernameOrEmail("dennis")
+	if !ok {
+		t.Fatal("configured bootstrap admin was not created")
+	}
+	if user.Role != "admin" || user.Email != "dennis@example.test" {
+		t.Fatalf("unexpected bootstrap admin profile: %+v", user.ToProfile())
+	}
+	if !auth.CheckPassword(password, user.PasswordHash, user.PasswordSalt) {
+		t.Fatal("configured bootstrap password did not match its stored hash")
+	}
+}
+
 func TestMonitorFailureDoesNotAutoPause(t *testing.T) {
 	s := NewStore("")
 
@@ -154,4 +175,3 @@ func TestMonitorFailureDoesNotAutoPause(t *testing.T) {
 		t.Errorf("Expected status to return to 'active', got '%s'", recovered.Status)
 	}
 }
-

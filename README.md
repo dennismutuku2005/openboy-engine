@@ -38,7 +38,18 @@ DB_NAME=openboy
 
 # JWT Authentication Secret
 JWT_SECRET=openboy-super-secret-jwt-signing-key-2026
+
+# Optional initial administrator (password is stored as a salted hash)
+BOOTSTRAP_ADMIN_USERNAME=dennis
+BOOTSTRAP_ADMIN_EMAIL=dennis@openboy.local
+BOOTSTRAP_ADMIN_PASSWORD=use-a-local-secret-here
 ```
+
+When `BOOTSTRAP_ADMIN_PASSWORD` is set, the engine creates the configured
+administrator if that username is not already present. Existing account
+credentials are never overwritten. Keep the actual password in the ignored
+local `.env` file or environment, not in source control. JWTs remain stateless:
+the API signs and returns them, and does not store raw JWTs in MySQL.
 
 ### Configuration Resolution Order
 1. CLI flags (`-port`, `-workers`, `-data-dir`, `-mysql`)

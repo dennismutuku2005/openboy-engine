@@ -1,6 +1,9 @@
 package store
 
 import (
+	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"openboy-engine/internal/models"
@@ -8,6 +11,10 @@ import (
 )
 
 func getDefaultUsers() []models.User {
+	if admin := getConfiguredAdminUser(); admin != nil {
+		return []models.User{*admin}
+	}
+
 	now := time.Now()
 	passHash, salt := auth.HashPassword("admin")
 
@@ -36,6 +43,38 @@ func getDefaultUsers() []models.User {
 			CreatedAt:    now.Add(-48 * time.Hour),
 			UpdatedAt:    now,
 		},
+	}
+}
+
+func getConfiguredAdminUser() *models.User {
+	password := os.Getenv("BOOTSTRAP_ADMIN_PASSWORD")
+	if password == "" {
+		return nil
+	}
+
+	username := strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_USERNAME"))
+	if username == "" {
+		username = "dennis"
+	}
+
+	email := strings.TrimSpace(os.Getenv("BOOTSTRAP_ADMIN_EMAIL"))
+	if email == "" {
+		email = username + "@openboy.local"
+	}
+
+	now := time.Now()
+	passwordHash, salt := auth.HashPassword(password)
+	return &models.User{
+		ID:           fmt.Sprintf("usr-bootstrap-%d", now.UnixNano()),
+		Username:     username,
+		Email:        email,
+		PasswordHash: passwordHash,
+		PasswordSalt: salt,
+		Name:         username,
+		Role:         "admin",
+		APIKey:       auth.GenerateAPIKey(),
+		CreatedAt:    now,
+		UpdatedAt:    now,
 	}
 }
 
